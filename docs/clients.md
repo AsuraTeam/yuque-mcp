@@ -20,14 +20,13 @@ For team tokens or private deployments, add `"YUQUE_HOST": "https://your-space.y
 
 ## 本地多 Token stdio
 
-多 Token stdio 使用当前项目的构建产物。先运行 `npm run build`，再将客户端命令指向 `dist/cli.js`。`YUQUE_KB_CONFIG` 和命令参数必须使用绝对路径：
+多 Token stdio 使用当前项目的构建产物。先运行 `npm run build`，再将客户端命令指向 `dist/cli.js`。CLI 会自动读取项目中的 `config/knowledge-bases.json`：
 
 ```json
 {
   "command": "node",
   "args": ["/绝对路径/yuque-mcp/dist/cli.js"],
   "env": {
-    "YUQUE_KB_CONFIG": "/绝对路径/yuque-mcp/config/knowledge-bases.json",
     "YUQUE_TOKEN_51H5_ISV": "YOUR_51H5_ISV_TOKEN",
     "YUQUE_TOKEN_KUFG3P": "YOUR_KUFG3P_TOKEN",
     "YUQUE_TOKEN_ASGOO6": "YOUR_ASGOO6_TOKEN"
@@ -35,7 +34,7 @@ For team tokens or private deployments, add `"YUQUE_HOST": "https://your-space.y
 }
 ```
 
-本地 stdio 不需要 `MCP_API_KEYS`、HTTP 地址或 Docker。未设置 `YUQUE_KB_CONFIG` 时仍使用单 Token 模式。
+本地 stdio 不需要 `MCP_API_KEYS`、HTTP 地址或 Docker。只有自定义路由文件位置时才设置 `YUQUE_KB_CONFIG`；显式设置 `YUQUE_TOKEN` 时使用单 Token 模式。
 
 ## Claude Code
 

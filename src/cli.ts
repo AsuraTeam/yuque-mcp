@@ -1,5 +1,7 @@
 #!/usr/bin/env node
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { handleCliSubcommands } from './cli-install.js';
 import { MISSING_TOKEN_MESSAGE, resolveYuqueBaseURL, resolveYuqueToken } from './config.js';
 import {
@@ -49,21 +51,37 @@ async function runMultiTokenStdio(configPath: string) {
   }
 }
 
-async function runConfiguredStdioServer() {
-  const configPath = process.env.YUQUE_KB_CONFIG?.trim();
-  if (configPath) {
-    await runMultiTokenStdio(configPath);
-    return;
-  }
+type StdioConfiguration =
+  | { mode: 'multi-token'; configPath: string }
+  | { mode: 'single-token'; token: string };
+
+function resolveStdioConfiguration(): StdioConfiguration | undefined {
+  const explicitConfigPath = process.env.YUQUE_KB_CONFIG?.trim();
+  if (explicitConfigPath) return { mode: 'multi-token', configPath: explicitConfigPath };
 
   const token = resolveYuqueToken();
-  if (!token) throw new Error(MISSING_TOKEN_MESSAGE);
-  await runStdioServer(token, resolveYuqueBaseURL());
+  if (token) return { mode: 'single-token', token };
+
+  const defaultConfigPath = fileURLToPath(
+    new URL('../config/knowledge-bases.json', import.meta.url)
+  );
+  if (existsSync(defaultConfigPath)) {
+    return { mode: 'multi-token', configPath: defaultConfigPath };
+  }
+  return undefined;
+}
+
+async function runConfiguredStdioServer(configuration: StdioConfiguration) {
+  if (configuration.mode === 'multi-token') {
+    await runMultiTokenStdio(configuration.configPath);
+  } else {
+    await runStdioServer(configuration.token, resolveYuqueBaseURL());
+  }
 }
 
 if (!handleCliSubcommands(process.argv)) {
-  const hasConfiguration = Boolean(process.env.YUQUE_KB_CONFIG?.trim() || resolveYuqueToken());
-  if (!hasConfiguration) {
+  const configuration = resolveStdioConfiguration();
+  if (!configuration) {
     console.error(MISSING_TOKEN_MESSAGE);
     process.exit(1);
   }
@@ -73,7 +91,7 @@ if (!handleCliSubcommands(process.argv)) {
     process.exit(0);
   }
 
-  runConfiguredStdioServer().catch((error) => {
+  runConfiguredStdioServer(configuration).catch((error) => {
     console.error('Fatal error:', error);
     process.exit(1);
   });

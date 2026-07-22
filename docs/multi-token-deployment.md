@@ -15,7 +15,7 @@ export YUQUE_TOKEN_TEAM_B=YOUR_TEAM_B_TOKEN
 export YUQUE_TOKEN_TEAM_C=YOUR_TEAM_C_TOKEN
 ```
 
-可通过 `YUQUE_KB_CONFIG` 指定其他路由文件路径。语雀 Host 必须使用 HTTPS；仅在非生产本地测试中，可以同时设置 `YUQUE_ALLOW_INSECURE_HOST=true` 使用 HTTP。
+CLI 和 HTTP 服务都会自动读取项目根目录的 `config/knowledge-bases.json`。只有路由文件放在其他位置时，才需要通过 `YUQUE_KB_CONFIG` 指定路径。语雀 Host 必须使用 HTTPS；仅在非生产本地测试中，可以同时设置 `YUQUE_ALLOW_INSECURE_HOST=true` 使用 HTTP。
 
 ## 本地 stdio 多 Token
 
@@ -26,7 +26,7 @@ npm ci
 npm run build
 ```
 
-在 MCP 客户端配置中使用本地命令，并通过 `env` 注入路由文件绝对路径和所有 Token：
+在 MCP 客户端配置中使用本地命令，并通过 `env` 注入所有 Token：
 
 ```json
 {
@@ -35,7 +35,6 @@ npm run build
       "command": "node",
       "args": ["/绝对路径/yuque-mcp/dist/cli.js"],
       "env": {
-        "YUQUE_KB_CONFIG": "/绝对路径/yuque-mcp/config/knowledge-bases.json",
         "YUQUE_TOKEN_51H5_ISV": "YOUR_51H5_ISV_TOKEN",
         "YUQUE_TOKEN_KUFG3P": "YOUR_KUFG3P_TOKEN",
         "YUQUE_TOKEN_ASGOO6": "YOUR_ASGOO6_TOKEN"
@@ -45,7 +44,7 @@ npm run build
 }
 ```
 
-stdio 由 MCP 客户端按需启动，不监听端口，不需要 Bearer 认证。显式设置 `YUQUE_KB_CONFIG` 时启用多 Token；未设置时继续使用 `YUQUE_TOKEN` 单 Token 模式。
+stdio 由 MCP 客户端按需启动，不监听端口，不需要 Bearer 认证。CLI 找到默认路由文件且没有显式 `YUQUE_TOKEN` 时自动启用多 Token；显式设置 `YUQUE_TOKEN` 时继续使用单 Token 模式。
 
 ## 共享 HTTP 服务
 

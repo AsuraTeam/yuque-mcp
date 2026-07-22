@@ -20,8 +20,9 @@
 
 stdio 支持两种配置模式：
 
-- 设置 `YUQUE_KB_CONFIG`：加载多知识库路由，每次工具调用动态选择 Token；路由文件和 Token 环境变量由 MCP 客户端传入。
-- 未设置 `YUQUE_KB_CONFIG`：由 `src/config.ts` 使用下面的兼容规则创建固定 `YuqueClient`。
+- 显式设置 `YUQUE_KB_CONFIG`：加载指定的多知识库路由。
+- 未设置配置路径但存在显式 `YUQUE_TOKEN`：由 `src/config.ts` 使用下面的兼容规则创建固定 `YuqueClient`。
+- 两者都未设置：自动查找项目根目录的 `config/knowledge-bases.json`，找到后启用多 Token。
 
 - Token 读取优先级：`YUQUE_TOKEN` -> `YUQUE_PERSONAL_TOKEN` -> `--token`。
 - Host / Base URL 读取优先级：`YUQUE_HOST` -> `--host` -> `YUQUE_BASE_URL` -> `--base-url`。

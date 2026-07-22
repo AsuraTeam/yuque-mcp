@@ -136,7 +136,7 @@ Multi-token mode selects a token on every tool call from `knowledge_base`, a rep
 
 ### Local stdio (recommended for individuals)
 
-Local stdio opens no port and needs neither Docker nor `MCP_API_KEYS`. Run `npm run build`, then configure the MCP client with absolute paths:
+Local stdio opens no port and needs neither Docker nor `MCP_API_KEYS`. Run `npm run build`, then configure the MCP client. The CLI automatically reads `config/knowledge-bases.json` from the project:
 
 ```json
 {
@@ -145,7 +145,6 @@ Local stdio opens no port and needs neither Docker nor `MCP_API_KEYS`. Run `npm 
       "command": "node",
       "args": ["/absolute/path/yuque-mcp/dist/cli.js"],
       "env": {
-        "YUQUE_KB_CONFIG": "/absolute/path/yuque-mcp/config/knowledge-bases.json",
         "YUQUE_TOKEN_51H5_ISV": "YOUR_51H5_ISV_TOKEN",
         "YUQUE_TOKEN_KUFG3P": "YOUR_KUFG3P_TOKEN",
         "YUQUE_TOKEN_ASGOO6": "YOUR_ASGOO6_TOKEN"
@@ -155,7 +154,7 @@ Local stdio opens no port and needs neither Docker nor `MCP_API_KEYS`. Run `npm 
 }
 ```
 
-Without `YUQUE_KB_CONFIG`, stdio keeps the original single-token `YUQUE_TOKEN` behavior.
+Set `YUQUE_KB_CONFIG` only when the routing file lives elsewhere. An explicit `YUQUE_TOKEN` keeps the original single-token stdio behavior.
 
 ### Shared HTTP service
 

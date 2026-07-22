@@ -7,6 +7,11 @@ const cliMocks = vi.hoisted(() => ({
   loadMultiTenantConfig: vi.fn(),
   multiTenantResolver: { resolve: vi.fn() },
   multiTenantResolverConstructor: vi.fn(),
+  existsSync: vi.fn(),
+}));
+
+vi.mock('node:fs', () => ({
+  existsSync: cliMocks.existsSync,
 }));
 
 vi.mock('../src/cli-install.js', () => ({
@@ -59,6 +64,7 @@ async function importCli() {
     () => import('../src/cli.js?case=3'),
     () => import('../src/cli.js?case=4'),
     () => import('../src/cli.js?case=5'),
+    () => import('../src/cli.js?case=6'),
   ];
   const importer = importers[cliImportRun++];
   if (!importer) throw new Error('No CLI import slot left');
@@ -81,6 +87,7 @@ describe('CLI entry', () => {
     cliMocks.handleCliSubcommands.mockReturnValue(false);
     cliMocks.runStdioServer.mockResolvedValue(undefined);
     cliMocks.runStdioServerWithResolver.mockResolvedValue(undefined);
+    cliMocks.existsSync.mockReturnValue(false);
     cliMocks.loadMultiTenantConfig.mockResolvedValue({
       host: 'https://space.yuque.com',
       baseURL: 'https://space.yuque.com/api/v2',
@@ -190,6 +197,18 @@ describe('CLI entry', () => {
         errorRedactor: expect.any(Function),
       })
     );
+    expect(cliMocks.runStdioServer).not.toHaveBeenCalled();
+  });
+
+  it('should discover the default knowledge-bases.json when no token is configured', async () => {
+    cliMocks.existsSync.mockReturnValue(true);
+
+    await importCli();
+    await vi.waitFor(() => expect(cliMocks.runStdioServerWithResolver).toHaveBeenCalled());
+
+    expect(cliMocks.loadMultiTenantConfig).toHaveBeenCalledWith({
+      configPath: expect.stringMatching(/config\/knowledge-bases\.json$/),
+    });
     expect(cliMocks.runStdioServer).not.toHaveBeenCalled();
   });
 

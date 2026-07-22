@@ -136,7 +136,7 @@ create / update 类工具会真实修改你知识库里的内容，server 的权
 
 ### 本地 stdio（推荐个人使用）
 
-本地 stdio 不监听端口，不需要 Docker 或 `MCP_API_KEYS`。先执行 `npm run build`，再把以下配置加入 MCP 客户端。命令和路由文件必须使用绝对路径：
+本地 stdio 不监听端口，不需要 Docker 或 `MCP_API_KEYS`。先执行 `npm run build`，再把以下配置加入 MCP 客户端。CLI 会自动读取项目中的 `config/knowledge-bases.json`：
 
 ```json
 {
@@ -145,7 +145,6 @@ create / update 类工具会真实修改你知识库里的内容，server 的权
       "command": "node",
       "args": ["/绝对路径/yuque-mcp/dist/cli.js"],
       "env": {
-        "YUQUE_KB_CONFIG": "/绝对路径/yuque-mcp/config/knowledge-bases.json",
         "YUQUE_TOKEN_51H5_ISV": "YOUR_51H5_ISV_TOKEN",
         "YUQUE_TOKEN_KUFG3P": "YOUR_KUFG3P_TOKEN",
         "YUQUE_TOKEN_ASGOO6": "YOUR_ASGOO6_TOKEN"
@@ -155,7 +154,7 @@ create / update 类工具会真实修改你知识库里的内容，server 的权
 }
 ```
 
-未设置 `YUQUE_KB_CONFIG` 时，stdio 继续使用原来的 `YUQUE_TOKEN` 单 Token 模式。
+需要把路由文件放在其他位置时，才设置 `YUQUE_KB_CONFIG`。显式配置 `YUQUE_TOKEN` 时，stdio 继续使用原来的单 Token 模式。
 
 ### 团队 HTTP 服务
 

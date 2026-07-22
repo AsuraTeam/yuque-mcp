@@ -130,9 +130,36 @@ The create/update tools modify real content in your knowledge base, and the serv
 | Tool not found                | Update to the latest version: `npx -y yuque-mcp@latest`                       |
 | `npx` command not found       | Install [Node.js](https://nodejs.org/) v18 or later                           |
 
-## Multi-token HTTP Service
+## Multi-token Usage
 
-The shared HTTP service can select a token on every tool call from `knowledge_base`, a repository namespace, or a full trusted-host Yuque URL. One MCP session may access multiple knowledge bases. Search, notes, current-user lookup, and other context-free tools require explicit `knowledge_base`. All HTTP requests use `Authorization: Bearer <key>` authentication.
+Multi-token mode selects a token on every tool call from `knowledge_base`, a repository namespace, or a full trusted-host Yuque URL. One MCP session may access multiple knowledge bases. Search, notes, current-user lookup, and other context-free tools require explicit `knowledge_base`.
+
+### Local stdio (recommended for individuals)
+
+Local stdio opens no port and needs neither Docker nor `MCP_API_KEYS`. Run `npm run build`, then configure the MCP client with absolute paths:
+
+```json
+{
+  "mcpServers": {
+    "yuque-multi-token": {
+      "command": "node",
+      "args": ["/absolute/path/yuque-mcp/dist/cli.js"],
+      "env": {
+        "YUQUE_KB_CONFIG": "/absolute/path/yuque-mcp/config/knowledge-bases.json",
+        "YUQUE_TOKEN_51H5_ISV": "YOUR_51H5_ISV_TOKEN",
+        "YUQUE_TOKEN_KUFG3P": "YOUR_KUFG3P_TOKEN",
+        "YUQUE_TOKEN_ASGOO6": "YOUR_ASGOO6_TOKEN"
+      }
+    }
+  }
+}
+```
+
+Without `YUQUE_KB_CONFIG`, stdio keeps the original single-token `YUQUE_TOKEN` behavior.
+
+### Shared HTTP service
+
+HTTP mode is intended for centralized or multi-user deployment. Every request requires `Authorization: Bearer <key>`.
 
 ```bash
 cp config/knowledge-bases.example.json config/knowledge-bases.json
@@ -160,7 +187,7 @@ MCP clients that support custom headers can connect to the shared endpoint:
 }
 ```
 
-The routing JSON stores environment-variable names only; never put token values in it. Production deployments require TLS plus request-size, concurrency, and rate controls at the reverse proxy. See [Multi-token HTTP Deployment](./docs/multi-token-deployment.md) for complete configuration, Docker deployment, and upstream sync. The stdio `YUQUE_TOKEN` single-token flow remains compatible.
+The routing JSON stores environment-variable names only; never put token values in it. Production deployments require TLS plus request-size, concurrency, and rate controls at the reverse proxy. See [Multi-token Usage and Deployment](./docs/multi-token-deployment.md) for complete configuration, Docker deployment, and upstream sync.
 
 ## Development
 

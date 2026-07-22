@@ -130,9 +130,36 @@ create / update 类工具会真实修改你知识库里的内容，server 的权
 | 找不到工具                    | 更新到最新版本：`npx -y yuque-mcp@latest`                             |
 | 找不到 `npx` 命令             | 安装 [Node.js](https://nodejs.org/)（v18 或更高版本）                 |
 
-## 多 Token HTTP 服务
+## 多 Token 使用方式
 
-团队共享 HTTP 服务支持在每次工具调用时按 `knowledge_base`、知识库 namespace 或完整语雀 URL 动态选择 Token。同一个 MCP Session 可以连续访问多个知识库；搜索、小记、当前用户等无法推导目标的工具必须显式传入 `knowledge_base`。HTTP 请求统一使用 `Authorization: Bearer <key>` 认证。
+多 Token 模式支持在每次工具调用时按 `knowledge_base`、知识库 namespace 或完整语雀 URL 动态选择 Token。同一个 MCP Session 可以连续访问多个知识库；搜索、小记、当前用户等无法推导目标的工具必须显式传入 `knowledge_base`。
+
+### 本地 stdio（推荐个人使用）
+
+本地 stdio 不监听端口，不需要 Docker 或 `MCP_API_KEYS`。先执行 `npm run build`，再把以下配置加入 MCP 客户端。命令和路由文件必须使用绝对路径：
+
+```json
+{
+  "mcpServers": {
+    "yuque-multi-token": {
+      "command": "node",
+      "args": ["/绝对路径/yuque-mcp/dist/cli.js"],
+      "env": {
+        "YUQUE_KB_CONFIG": "/绝对路径/yuque-mcp/config/knowledge-bases.json",
+        "YUQUE_TOKEN_51H5_ISV": "YOUR_51H5_ISV_TOKEN",
+        "YUQUE_TOKEN_KUFG3P": "YOUR_KUFG3P_TOKEN",
+        "YUQUE_TOKEN_ASGOO6": "YOUR_ASGOO6_TOKEN"
+      }
+    }
+  }
+}
+```
+
+未设置 `YUQUE_KB_CONFIG` 时，stdio 继续使用原来的 `YUQUE_TOKEN` 单 Token 模式。
+
+### 团队 HTTP 服务
+
+HTTP 模式用于多人共享或集中部署，请求统一使用 `Authorization: Bearer <key>` 认证。
 
 ```bash
 cp config/knowledge-bases.example.json config/knowledge-bases.json
@@ -160,7 +187,7 @@ npm run start:http
 }
 ```
 
-路由 JSON 只保存环境变量名，禁止写入真实 Token。生产环境必须使用 TLS，并在反向代理层限制请求大小、并发和访问频率。完整配置、Docker 部署和上游同步流程见[多 Token HTTP 部署指南](./docs/multi-token-deployment.md)。stdio 的 `YUQUE_TOKEN` 单 Token 用法保持不变。
+路由 JSON 只保存环境变量名，禁止写入真实 Token。生产环境必须使用 TLS，并在反向代理层限制请求大小、并发和访问频率。完整配置、Docker 部署和上游同步流程见[多 Token 使用与部署指南](./docs/multi-token-deployment.md)。
 
 ## 开发
 

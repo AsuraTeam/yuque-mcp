@@ -2,27 +2,17 @@
 import { createRequire } from 'node:module';
 import { handleCliSubcommands } from './cli-install.js';
 import { MISSING_TOKEN_MESSAGE, resolveYuqueBaseURL, resolveYuqueToken } from './config.js';
-import { runStdioServer } from './server.js';
+import {
+  loadMultiTenantConfig,
+  MultiTenantYuqueClientResolver,
+  redactError,
+} from './multi-tenant/index.js';
+import { runStdioServer, runStdioServerWithResolver } from './server.js';
 
-// Handle install/setup subcommands before starting the MCP server
-if (handleCliSubcommands(process.argv)) {
-  // Subcommand was handled — do not start the server.
-  // For async subcommands (setup), the process will exit when done.
-} else {
-  // Normal MCP server startup
-  const token = resolveYuqueToken();
-
-  if (!token) {
-    console.error(MISSING_TOKEN_MESSAGE);
-    process.exit(1);
-  }
-
-  // If running directly in a terminal (not piped by an MCP client),
-  // show a helpful guide instead of silently waiting on stdio.
-  if (process.stdin.isTTY) {
-    const require = createRequire(import.meta.url);
-    const { version } = require('../package.json');
-    console.log(`
+function printTerminalGuide() {
+  const require = createRequire(import.meta.url);
+  const { version } = require('../package.json');
+  console.log(`
 ╔══════════════════════════════════════════════════════════════╗
 ║  🍃 Yuque MCP Server v${version.padEnd(39)}║
 ╚══════════════════════════════════════════════════════════════╝
@@ -42,12 +32,48 @@ if (handleCliSubcommands(process.argv)) {
 
   🔗 更多信息: https://github.com/yuque/yuque-mcp-server
 `);
+}
+
+async function runMultiTokenStdio(configPath: string) {
+  let secrets: readonly string[] = [];
+  try {
+    const config = await loadMultiTenantConfig({ configPath });
+    secrets = config.secrets;
+    const knowledgeBases = [...config.credentials.keys()].sort();
+    await runStdioServerWithResolver(new MultiTenantYuqueClientResolver(config), {
+      knowledgeBases,
+      errorRedactor: (error) => redactError(error, secrets),
+    });
+  } catch (error) {
+    throw new Error(redactError(error, secrets));
+  }
+}
+
+async function runConfiguredStdioServer() {
+  const configPath = process.env.YUQUE_KB_CONFIG?.trim();
+  if (configPath) {
+    await runMultiTokenStdio(configPath);
+    return;
+  }
+
+  const token = resolveYuqueToken();
+  if (!token) throw new Error(MISSING_TOKEN_MESSAGE);
+  await runStdioServer(token, resolveYuqueBaseURL());
+}
+
+if (!handleCliSubcommands(process.argv)) {
+  const hasConfiguration = Boolean(process.env.YUQUE_KB_CONFIG?.trim() || resolveYuqueToken());
+  if (!hasConfiguration) {
+    console.error(MISSING_TOKEN_MESSAGE);
+    process.exit(1);
+  }
+
+  if (process.stdin.isTTY) {
+    printTerminalGuide();
     process.exit(0);
   }
 
-  const baseURL = resolveYuqueBaseURL();
-
-  runStdioServer(token, baseURL).catch((error) => {
+  runConfiguredStdioServer().catch((error) => {
     console.error('Fatal error:', error);
     process.exit(1);
   });

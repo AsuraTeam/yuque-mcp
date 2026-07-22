@@ -1,36 +1,66 @@
-# 多 Token HTTP 部署
+# 多 Token 使用与部署
 
-HTTP 服务在每次 `tools/call` 时选择对应的语雀 Token，不会把某次调用选出的 Token 绑定到进程、MCP Server 或 Session。stdio 模式继续兼容单 Token 用法。
+多 Token 模式在每次 `tools/call` 时选择对应的语雀 Token，不会把某次调用选出的 Token 绑定到进程、MCP Server 或 Session。既可以使用本地 stdio，也可以部署为共享 HTTP 服务。
 
 ## 配置知识库路由
 
 将 `config/knowledge-bases.example.json` 复制为 `config/knowledge-bases.json`。该文件只保存公开的知识库标识和环境变量名称，禁止写入真实 Token。
 
-配置所有知识库 Token、语雀站点根地址和一个或多个 MCP 访问密钥：
+配置所有知识库 Token和语雀站点根地址：
 
 ```bash
 export YUQUE_HOST=https://your-space.yuque.com
 export YUQUE_TOKEN_TEAM_A=YOUR_TEAM_A_TOKEN
 export YUQUE_TOKEN_TEAM_B=YOUR_TEAM_B_TOKEN
 export YUQUE_TOKEN_TEAM_C=YOUR_TEAM_C_TOKEN
-export MCP_API_KEYS=YOUR_CURRENT_KEY,YOUR_NEXT_KEY
-export HOST=0.0.0.0
-export PORT=3000
 ```
 
 可通过 `YUQUE_KB_CONFIG` 指定其他路由文件路径。语雀 Host 必须使用 HTTPS；仅在非生产本地测试中，可以同时设置 `YUQUE_ALLOW_INSECURE_HOST=true` 使用 HTTP。
 
-## 启动服务
+## 本地 stdio 多 Token
+
+先构建项目：
 
 ```bash
 npm ci
 npm run build
+```
+
+在 MCP 客户端配置中使用本地命令，并通过 `env` 注入路由文件绝对路径和所有 Token：
+
+```json
+{
+  "mcpServers": {
+    "yuque-multi-token": {
+      "command": "node",
+      "args": ["/绝对路径/yuque-mcp/dist/cli.js"],
+      "env": {
+        "YUQUE_KB_CONFIG": "/绝对路径/yuque-mcp/config/knowledge-bases.json",
+        "YUQUE_TOKEN_51H5_ISV": "YOUR_51H5_ISV_TOKEN",
+        "YUQUE_TOKEN_KUFG3P": "YOUR_KUFG3P_TOKEN",
+        "YUQUE_TOKEN_ASGOO6": "YOUR_ASGOO6_TOKEN"
+      }
+    }
+  }
+}
+```
+
+stdio 由 MCP 客户端按需启动，不监听端口，不需要 Bearer 认证。显式设置 `YUQUE_KB_CONFIG` 时启用多 Token；未设置时继续使用 `YUQUE_TOKEN` 单 Token 模式。
+
+## 共享 HTTP 服务
+
+HTTP 模式额外需要 MCP 访问密钥和监听配置：
+
+```bash
+export MCP_API_KEYS=YOUR_CURRENT_KEY,YOUR_NEXT_KEY
+export HOST=0.0.0.0
+export PORT=3000
 npm run start:http
 ```
 
 使用容器时，执行 `docker build -t yuque-mcp-multi-token .` 构建镜像，将路由文件挂载到 `/app/config/knowledge-bases.json`，并通过容器环境变量或 Secret 注入密钥。`GET /healthz` 只返回服务状态和知识库数量。
 
-## 客户端接入
+### HTTP 客户端接入
 
 客户端必须支持 Streamable HTTP 和自定义 Header：
 

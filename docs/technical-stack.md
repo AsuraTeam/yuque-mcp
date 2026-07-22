@@ -18,7 +18,10 @@
 
 ## Configuration and Authentication
 
-stdio 配置由 `src/config.ts` 解析，然后传给 server 和固定 `YuqueClient`：
+stdio 支持两种配置模式：
+
+- 设置 `YUQUE_KB_CONFIG`：加载多知识库路由，每次工具调用动态选择 Token；路由文件和 Token 环境变量由 MCP 客户端传入。
+- 未设置 `YUQUE_KB_CONFIG`：由 `src/config.ts` 使用下面的兼容规则创建固定 `YuqueClient`。
 
 - Token 读取优先级：`YUQUE_TOKEN` -> `YUQUE_PERSONAL_TOKEN` -> `--token`。
 - Host / Base URL 读取优先级：`YUQUE_HOST` -> `--host` -> `YUQUE_BASE_URL` -> `--base-url`。
@@ -27,7 +30,7 @@ stdio 配置由 `src/config.ts` 解析，然后传给 server 和固定 `YuqueCli
 - 请求认证 header 为 `X-Auth-Token`。
 - 所有环境变量直接从进程环境读取，项目不加载 `.env` 文件。
 
-HTTP 入口（`src/index.ts`）使用独立的多 Token 配置：
+HTTP 入口（`src/index.ts`）使用同一套多 Token 配置，并增加网络服务配置：
 
 - `YUQUE_KB_CONFIG`: 无密钥知识库路由 JSON，默认 `config/knowledge-bases.json`。
 - `YUQUE_HOST`: 受信任的 HTTPS 语雀站点根地址，必须与路由文件中的 `host` 完全一致。

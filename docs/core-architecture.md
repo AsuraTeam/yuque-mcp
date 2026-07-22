@@ -19,11 +19,11 @@ MCP client
 
 ## Entry Points
 
-- `src/cli.ts`: npm bin 入口，通过 `src/config.ts` 解析 token 和 base URL，默认以 stdio transport 启动 MCP server。直接在终端运行时会打印安装指引，避免用户误以为服务卡住。
+- `src/cli.ts`: npm bin 和 stdio 入口。设置 `YUQUE_KB_CONFIG` 时加载多知识库配置并注入动态 Client Resolver；未设置时继续通过 `src/config.ts` 解析单 Token 和 base URL。直接在终端运行时打印安装指引。
 - `src/index.ts`: 多 Token HTTP 入口。启动时加载知识库路由和 Bearer API Keys；每个 MCP session 对应一对独立的 transport + server 实例，但 Token 在每次 `tools/call` 时重新选择，不写入 session。默认监听 `127.0.0.1:3000`，`GET /healthz` 只返回状态和知识库数量。
 - `src/cli-install.ts`: CLI 子命令入口，负责 `install` 和 `setup`，把 `yuque-mcp` 写入不同 MCP client 的配置文件。
 - `src/config.ts`: stdio 的单 Token / host 兼容配置。
-- `src/multi-tenant/`: HTTP 路由配置校验、知识库推导、凭证映射、动态 Client 创建、Bearer 认证和错误脱敏。
+- `src/multi-tenant/`: stdio 和 HTTP 共用的路由配置校验、知识库推导、凭证映射、动态 Client 创建和错误脱敏；HTTP 入口额外使用其中的 Bearer 认证。
 
 ## MCP Server Layer
 

@@ -3,6 +3,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 const cliMocks = vi.hoisted(() => ({
   handleCliSubcommands: vi.fn(),
   runStdioServer: vi.fn(),
+  runStdioServerWithResolver: vi.fn(),
+  loadMultiTenantConfig: vi.fn(),
+  multiTenantResolver: { resolve: vi.fn() },
+  multiTenantResolverConstructor: vi.fn(),
 }));
 
 vi.mock('../src/cli-install.js', () => ({
@@ -11,6 +15,16 @@ vi.mock('../src/cli-install.js', () => ({
 
 vi.mock('../src/server.js', () => ({
   runStdioServer: cliMocks.runStdioServer,
+  runStdioServerWithResolver: cliMocks.runStdioServerWithResolver,
+}));
+
+vi.mock('../src/multi-tenant/index.js', () => ({
+  loadMultiTenantConfig: cliMocks.loadMultiTenantConfig,
+  MultiTenantYuqueClientResolver: function (config: unknown) {
+    cliMocks.multiTenantResolverConstructor(config);
+    return cliMocks.multiTenantResolver;
+  },
+  redactError: (error: unknown) => (error instanceof Error ? error.message : String(error)),
 }));
 
 const originalArgv = process.argv;
@@ -18,6 +32,7 @@ const originalToken = process.env.YUQUE_TOKEN;
 const originalLegacyToken = process.env.YUQUE_PERSONAL_TOKEN;
 const originalHost = process.env.YUQUE_HOST;
 const originalLegacyBaseURL = process.env.YUQUE_BASE_URL;
+const originalKnowledgeBaseConfig = process.env.YUQUE_KB_CONFIG;
 const originalIsTTY = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY');
 let cliImportRun = 0;
 
@@ -43,6 +58,7 @@ async function importCli() {
     () => import('../src/cli.js?case=2'),
     () => import('../src/cli.js?case=3'),
     () => import('../src/cli.js?case=4'),
+    () => import('../src/cli.js?case=5'),
   ];
   const importer = importers[cliImportRun++];
   if (!importer) throw new Error('No CLI import slot left');
@@ -64,11 +80,36 @@ describe('CLI entry', () => {
     vi.resetModules();
     cliMocks.handleCliSubcommands.mockReturnValue(false);
     cliMocks.runStdioServer.mockResolvedValue(undefined);
+    cliMocks.runStdioServerWithResolver.mockResolvedValue(undefined);
+    cliMocks.loadMultiTenantConfig.mockResolvedValue({
+      host: 'https://space.yuque.com',
+      baseURL: 'https://space.yuque.com/api/v2',
+      credentials: new Map([
+        [
+          'team_a',
+          {
+            knowledgeBase: 'team_a',
+            token: 'token-a',
+            baseURL: 'https://space.yuque.com/api/v2',
+          },
+        ],
+        [
+          'team_b',
+          {
+            knowledgeBase: 'team_b',
+            token: 'token-b',
+            baseURL: 'https://space.yuque.com/api/v2',
+          },
+        ],
+      ]),
+      secrets: ['token-a', 'token-b'],
+    });
     process.argv = ['node', 'cli.js'];
     delete process.env.YUQUE_TOKEN;
     delete process.env.YUQUE_PERSONAL_TOKEN;
     delete process.env.YUQUE_HOST;
     delete process.env.YUQUE_BASE_URL;
+    delete process.env.YUQUE_KB_CONFIG;
     setIsTTY(false);
   });
 
@@ -79,6 +120,7 @@ describe('CLI entry', () => {
     restoreEnv('YUQUE_PERSONAL_TOKEN', originalLegacyToken);
     restoreEnv('YUQUE_HOST', originalHost);
     restoreEnv('YUQUE_BASE_URL', originalLegacyBaseURL);
+    restoreEnv('YUQUE_KB_CONFIG', originalKnowledgeBaseConfig);
     if (originalIsTTY) {
       Object.defineProperty(process.stdin, 'isTTY', originalIsTTY);
     }
@@ -126,6 +168,29 @@ describe('CLI entry', () => {
       'arg-token',
       'https://yuque.internal/api/v2'
     );
+  });
+
+  it('should start multi-token stdio when YUQUE_KB_CONFIG is configured', async () => {
+    process.env.YUQUE_KB_CONFIG = '/secure/knowledge-bases.json';
+    process.env.YUQUE_TOKEN = 'legacy-token';
+
+    await importCli();
+    await vi.waitFor(() => expect(cliMocks.runStdioServerWithResolver).toHaveBeenCalled());
+
+    expect(cliMocks.loadMultiTenantConfig).toHaveBeenCalledWith({
+      configPath: '/secure/knowledge-bases.json',
+    });
+    expect(cliMocks.multiTenantResolverConstructor).toHaveBeenCalledWith(
+      expect.objectContaining({ host: 'https://space.yuque.com' })
+    );
+    expect(cliMocks.runStdioServerWithResolver).toHaveBeenCalledWith(
+      cliMocks.multiTenantResolver,
+      expect.objectContaining({
+        knowledgeBases: ['team_a', 'team_b'],
+        errorRedactor: expect.any(Function),
+      })
+    );
+    expect(cliMocks.runStdioServer).not.toHaveBeenCalled();
   });
 
   it('should exit when stdio startup fails', async () => {

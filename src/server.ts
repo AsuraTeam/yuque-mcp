@@ -66,7 +66,7 @@ function addKnowledgeBaseSchema(schema: unknown, knowledgeBases: readonly string
         description:
           knowledgeBases.length > 0
             ? `目标语雀知识库标识。可选值：${knowledgeBases.join('、')}`
-            : '目标语雀知识库标识。多知识库 HTTP 模式下必需或可从 URL/namespace 推导。',
+            : '目标语雀知识库标识。多知识库模式下必需或可从 URL/namespace 推导。',
       },
     },
   };
@@ -158,9 +158,16 @@ export function createServer(
 }
 
 export async function runStdioServer(token: string, baseURL?: string) {
-  const server = createServer(createStaticClientResolver(token, baseURL), {
+  await runStdioServerWithResolver(createStaticClientResolver(token, baseURL), {
     errorRedactor: (error) => redactError(error, [token]),
   });
+}
+
+export async function runStdioServerWithResolver(
+  clientResolver: YuqueClientResolver,
+  options: CreateServerOptions = {}
+) {
+  const server = createServer(clientResolver, options);
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error('Yuque MCP Server running on stdio');

@@ -8,6 +8,7 @@
 MCP client
   -> stdio or streamable HTTP transport
   -> MCP server
+  -> per-call knowledge-base and credential resolver (HTTP)
   -> Zod input schema validation
   -> domain tool handler
   -> YuqueClient
@@ -19,9 +20,10 @@ MCP client
 ## Entry Points
 
 - `src/cli.ts`: npm bin 入口，通过 `src/config.ts` 解析 token 和 base URL，默认以 stdio transport 启动 MCP server。直接在终端运行时会打印安装指引，避免用户误以为服务卡住。
-- `src/index.ts`: HTTP 入口，读取同一组 token / base URL 配置，使用 `StreamableHTTPServerTransport` 并监听 `PORT`（默认 `3000`）。每个 MCP session 对应一对独立的 transport + server 实例（initialize 时创建，session 关闭时清理）；默认只绑定 `127.0.0.1` 并开启 DNS rebinding 防护，设置 `HOST` 环境变量可显式暴露到其他网卡（此时防护关闭，需自行加防护层）。
+- `src/index.ts`: 多 Token HTTP 入口。启动时加载知识库路由和 Bearer API Keys；每个 MCP session 对应一对独立的 transport + server 实例，但 Token 在每次 `tools/call` 时重新选择，不写入 session。默认监听 `127.0.0.1:3000`，`GET /healthz` 只返回状态和知识库数量。
 - `src/cli-install.ts`: CLI 子命令入口，负责 `install` 和 `setup`，把 `yuque-mcp` 写入不同 MCP client 的配置文件。
-- `src/config.ts`: 统一的 token / host 解析逻辑，被 CLI 和 HTTP 入口共用。
+- `src/config.ts`: stdio 的单 Token / host 兼容配置。
+- `src/multi-tenant/`: HTTP 路由配置校验、知识库推导、凭证映射、动态 Client 创建、Bearer 认证和错误脱敏。
 
 ## MCP Server Layer
 
@@ -29,9 +31,9 @@ MCP client
 
 - 创建 `Server`，server name 为 `yuque-mcp`。
 - 合并 `userTools`、`bookTools`、`docTools`、`tocTools`、`searchTools`、`noteTools`、`resourceTools`。
-- 注册 `tools/list` handler，返回每个 tool 的 name、description 和 JSON Schema。
-- 注册 `tools/call` handler，先用 Zod schema parse 参数，再调用对应 tool handler。
-- 统一把 tool handler 抛出的错误转换成 MCP error result。
+- 注册 `tools/list` handler，返回每个 tool 的 name、description 和 JSON Schema，并统一追加可选 `knowledge_base`。
+- 注册 `tools/call` handler，先从原始参数按 `knowledge_base`、可信 Yuque URL 或 repo namespace 解析 Client，再剥离路由参数并运行官方 Zod schema。
+- 统一把 tool handler 抛出的错误脱敏后转换成 MCP error result。
 
 ## Tool Layer
 
@@ -74,6 +76,7 @@ MCP client
 ## Design Boundaries
 
 - MCP public surface 以 Zod schema 为入口，以 JSON Schema 暴露给 client。
+- 多 Token 只在 `src/multi-tenant/` 和 server/transport 接入层实现；某次调用选择的 Client 不得缓存到 MCP session。
 - Tool handler 只负责参数到业务动作的 glue code（胶水逻辑），不直接散落 HTTP 请求。
 - HTTP API 细节集中在 `YuqueClient`，避免每个 tool 重复拼 URL、处理认证和错误。
 - 能力是否对外可用，以 `tests/mcp/tool-registry-contract.test.ts` 中的 contract tests 作为重要校验。

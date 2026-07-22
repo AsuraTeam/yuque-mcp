@@ -1,0 +1,14 @@
+{
+  "host": "https://your-space.yuque.com",
+  "knowledgeBases": {
+    "team_a": {
+      "tokenEnv": "YUQUE_TOKEN_TEAM_A"
+    },
+    "team_b": {
+      "tokenEnv": "YUQUE_TOKEN_TEAM_B"
+    },
+    "team_c": {
+      "tokenEnv": "YUQUE_TOKEN_TEAM_C"
+    }
+  }
+}

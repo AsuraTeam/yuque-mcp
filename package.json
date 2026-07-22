@@ -19,6 +19,7 @@
     "build": "tsc && chmod +x dist/cli.js",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run build",
     "dev": "tsx watch src/cli.ts",
+    "dev:http": "tsx watch src/index.ts",
     "new:tool": "node scripts/new-tool.js",
     "smoke:dist": "node scripts/smoke-dist-cli.js",
     "smoke:pack-install": "node scripts/smoke-packed-install.js",
@@ -33,6 +34,7 @@
     "changelog": "conventional-changelog -p angular -i CHANGELOG.md -s",
     "version": "npm run changelog && git add CHANGELOG.md",
     "release:publish": "git push && git push --tags && npm publish",
+    "start:http": "node dist/index.js",
     "prepublishOnly": "npm run build"
   },
   "keywords": [

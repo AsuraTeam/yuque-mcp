@@ -130,6 +130,38 @@ The create/update tools modify real content in your knowledge base, and the serv
 | Tool not found                | Update to the latest version: `npx -y yuque-mcp@latest`                       |
 | `npx` command not found       | Install [Node.js](https://nodejs.org/) v18 or later                           |
 
+## Multi-token HTTP Service
+
+The shared HTTP service can select a token on every tool call from `knowledge_base`, a repository namespace, or a full trusted-host Yuque URL. One MCP session may access multiple knowledge bases. Search, notes, current-user lookup, and other context-free tools require explicit `knowledge_base`. All HTTP requests use `Authorization: Bearer <key>` authentication.
+
+```bash
+cp config/knowledge-bases.example.json config/knowledge-bases.json
+export YUQUE_HOST=https://your-space.yuque.com
+export YUQUE_TOKEN_TEAM_A=YOUR_TEAM_A_TOKEN
+export YUQUE_TOKEN_TEAM_B=YOUR_TEAM_B_TOKEN
+export YUQUE_TOKEN_TEAM_C=YOUR_TEAM_C_TOKEN
+export MCP_API_KEYS=YOUR_CURRENT_KEY,YOUR_NEXT_KEY
+npm run build
+npm run start:http
+```
+
+MCP clients that support custom headers can connect to the shared endpoint:
+
+```json
+{
+  "mcpServers": {
+    "yuque-team": {
+      "url": "https://mcp.example.com/yuque",
+      "headers": {
+        "Authorization": "Bearer ${YUQUE_MCP_API_KEY}"
+      }
+    }
+  }
+}
+```
+
+The routing JSON stores environment-variable names only; never put token values in it. Production deployments require TLS plus request-size, concurrency, and rate controls at the reverse proxy. See [Multi-token HTTP Deployment](./docs/multi-token-deployment.md) for complete configuration, Docker deployment, and upstream sync. The stdio `YUQUE_TOKEN` single-token flow remains compatible.
+
 ## Development
 
 ```bash

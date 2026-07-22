@@ -130,6 +130,38 @@ create / update 类工具会真实修改你知识库里的内容，server 的权
 | 找不到工具                    | 更新到最新版本：`npx -y yuque-mcp@latest`                             |
 | 找不到 `npx` 命令             | 安装 [Node.js](https://nodejs.org/)（v18 或更高版本）                 |
 
+## 多 Token HTTP 服务
+
+团队共享 HTTP 服务支持在每次工具调用时按 `knowledge_base`、知识库 namespace 或完整语雀 URL 动态选择 Token。同一个 MCP Session 可以连续访问多个知识库；搜索、小记、当前用户等无法推导目标的工具必须显式传入 `knowledge_base`。HTTP 请求统一使用 `Authorization: Bearer <key>` 认证。
+
+```bash
+cp config/knowledge-bases.example.json config/knowledge-bases.json
+export YUQUE_HOST=https://your-space.yuque.com
+export YUQUE_TOKEN_TEAM_A=YOUR_TEAM_A_TOKEN
+export YUQUE_TOKEN_TEAM_B=YOUR_TEAM_B_TOKEN
+export YUQUE_TOKEN_TEAM_C=YOUR_TEAM_C_TOKEN
+export MCP_API_KEYS=YOUR_CURRENT_KEY,YOUR_NEXT_KEY
+npm run build
+npm run start:http
+```
+
+支持自定义 Header 的 MCP 客户端可连接统一地址：
+
+```json
+{
+  "mcpServers": {
+    "yuque-team": {
+      "url": "https://mcp.example.com/yuque",
+      "headers": {
+        "Authorization": "Bearer ${YUQUE_MCP_API_KEY}"
+      }
+    }
+  }
+}
+```
+
+路由 JSON 只保存环境变量名，禁止写入真实 Token。生产环境必须使用 TLS，并在反向代理层限制请求大小、并发和访问频率。完整配置、Docker 部署和上游同步流程见[多 Token HTTP 部署指南](./docs/multi-token-deployment.md)。stdio 的 `YUQUE_TOKEN` 单 Token 用法保持不变。
+
 ## 开发
 
 ```bash

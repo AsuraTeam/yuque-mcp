@@ -1,0 +1,7 @@
+.git
+.env*
+coverage
+dist
+logs
+node_modules
+config/knowledge-bases.json

@@ -7,6 +7,7 @@
 1. [Technical Stack](./technical-stack.md) - 项目使用的 runtime、依赖、测试和发布工具链。
 2. [Core Architecture](./core-architecture.md) - MCP server 的入口、分层和核心数据流。
 3. [Capability Scope](./capability-scope.md) - 当前对外暴露的 MCP tools 和能力边界。
+4. [Multi-token HTTP Deployment](./multi-token-deployment.md) - 多知识库路由、认证、部署和上游同步。
 
 ## Workflows
 

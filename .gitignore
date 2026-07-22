@@ -9,6 +9,7 @@ dist/
 .env
 .env.local
 .env.*.local
+config/knowledge-bases.json
 
 # IDE and AI agent local settings
 .vscode/

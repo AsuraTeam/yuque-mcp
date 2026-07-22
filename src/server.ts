@@ -11,14 +11,88 @@ import { tocTools } from './tools/toc.js';
 import { searchTools } from './tools/search.js';
 import { noteTools } from './tools/note.js';
 import { resourceTools } from './tools/resource.js';
+import type { YuqueClientResolver } from './multi-tenant/types.js';
+import { redactError } from './multi-tenant/redaction.js';
 
 const require = createRequire(import.meta.url);
 const packageJson = require('../package.json');
 
 export const MCP_SERVER_VERSION = packageJson.version;
 
-export function createServer(token: string, baseURL?: string) {
+export interface CreateServerOptions {
+  knowledgeBases?: readonly string[];
+  errorRedactor?: (error: unknown) => string;
+}
+
+export function createStaticClientResolver(token: string, baseURL?: string): YuqueClientResolver {
   const client = new YuqueClient(token, baseURL);
+  return {
+    async resolve() {
+      return client;
+    },
+  };
+}
+
+function isClientResolver(value: string | YuqueClientResolver): value is YuqueClientResolver {
+  return typeof value !== 'string';
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  if (value === undefined) return {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Tool arguments must be an object');
+  }
+  return value as Record<string, unknown>;
+}
+
+function withoutRoutingArguments(args: Record<string, unknown>): Record<string, unknown> {
+  const businessArguments = { ...args };
+  delete businessArguments.knowledge_base;
+  return businessArguments;
+}
+
+function addKnowledgeBaseSchema(schema: unknown, knowledgeBases: readonly string[]) {
+  const jsonSchema = schema as {
+    properties?: Record<string, unknown>;
+    [key: string]: unknown;
+  };
+  return {
+    ...jsonSchema,
+    properties: {
+      ...jsonSchema.properties,
+      knowledge_base: {
+        type: 'string',
+        ...(knowledgeBases.length > 0 && { enum: [...knowledgeBases] }),
+        description:
+          knowledgeBases.length > 0
+            ? `目标语雀知识库标识。可选值：${knowledgeBases.join('、')}`
+            : '目标语雀知识库标识。多知识库 HTTP 模式下必需或可从 URL/namespace 推导。',
+      },
+    },
+  };
+}
+
+export function createServer(token: string, baseURL?: string): Server;
+export function createServer(
+  clientResolver: YuqueClientResolver,
+  options?: CreateServerOptions
+): Server;
+export function createServer(
+  tokenOrResolver: string | YuqueClientResolver,
+  baseURLOrOptions?: string | CreateServerOptions
+): Server {
+  const clientResolver = isClientResolver(tokenOrResolver)
+    ? tokenOrResolver
+    : createStaticClientResolver(
+        tokenOrResolver,
+        typeof baseURLOrOptions === 'string' ? baseURLOrOptions : undefined
+      );
+  const options =
+    isClientResolver(tokenOrResolver) && typeof baseURLOrOptions !== 'string'
+      ? (baseURLOrOptions ?? {})
+      : {};
+  const knowledgeBases = options.knowledgeBases ?? [];
+  const errorRedactor = options.errorRedactor ?? ((error: unknown) => redactError(error));
   const server = new Server(
     {
       name: 'yuque-mcp',
@@ -48,7 +122,7 @@ export function createServer(token: string, baseURL?: string) {
       tools: Object.entries(allTools).map(([name, tool]) => ({
         name,
         description: tool.description,
-        inputSchema: zodToJsonSchema(tool.inputSchema),
+        inputSchema: addKnowledgeBaseSchema(zodToJsonSchema(tool.inputSchema), knowledgeBases),
       })),
     };
   });
@@ -63,12 +137,16 @@ export function createServer(token: string, baseURL?: string) {
     }
 
     try {
-      // Validate arguments with zod
-      const args = tool.inputSchema.parse(request.params.arguments);
+      const rawArguments = asRecord(request.params.arguments);
+      const client = await clientResolver.resolve({
+        toolName,
+        arguments: rawArguments,
+      });
+      const args = tool.inputSchema.parse(withoutRoutingArguments(rawArguments));
       // Call the tool handler
       return await tool.handler(client, args as never);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorRedactor(error);
       return {
         content: [{ type: 'text' as const, text: `Tool execution failed: ${message}` }],
         isError: true,
@@ -80,7 +158,9 @@ export function createServer(token: string, baseURL?: string) {
 }
 
 export async function runStdioServer(token: string, baseURL?: string) {
-  const server = createServer(token, baseURL);
+  const server = createServer(createStaticClientResolver(token, baseURL), {
+    errorRedactor: (error) => redactError(error, [token]),
+  });
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error('Yuque MCP Server running on stdio');

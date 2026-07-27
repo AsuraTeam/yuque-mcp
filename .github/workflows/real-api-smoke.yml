@@ -7,14 +7,11 @@ name: Real API Smoke
 #
 # Triggers:
 # - manually via workflow_dispatch
-# - weekly, to catch upstream Yuque API drift
 # - on pull requests labeled `real-api` (label can only be added by
 #   maintainers, which is the authorization gate)
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 2 * * 1'
   pull_request:
     types: [labeled, synchronize]
 
